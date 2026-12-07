@@ -44,6 +44,7 @@ func (c *Core) runOperation(opName string) {
 	c.ctx.Hub.Pub(packet, "socket:broadcast")
 
 	commandsExecuted := make([]string, 0)
+	announced := make(map[string]bool) // zfs datasets a dry run has already logged
 
 	for _, command := range operation.Commands {
 		paths, err := c.validateCommandForExecution(command)
@@ -58,6 +59,25 @@ func (c *Core) runOperation(opName string) {
 		command.Entry = paths.Entry
 
 		cmd := fmt.Sprintf(`rsync %s %s %s`, operation.RsyncStrArgs, strconv.Quote(paths.Entry), strconv.Quote(paths.DstRoot))
+
+		// a share missing on a zfs destination becomes its own dataset, not a plain folder
+		if operation.DryRun {
+			if dataset, err := shareDatasetToCreate(paths.DstRoot, paths.Entry); err == nil && dataset != "" && !announced[dataset] {
+				announced[dataset] = true
+				logger.Blue("dry-run: would create zfs dataset %s", dataset)
+			}
+		} else {
+			dataset, err := ensureShareDataset(paths.DstRoot, paths.Entry)
+			if err != nil {
+				command.Reason = err.Error()
+				c.commandInterrupted(opName, operation, command, cmd, err, 0, commandsExecuted)
+				return
+			}
+			if dataset != "" {
+				logger.Blue("created zfs dataset %s", dataset)
+			}
+		}
+
 		logger.Blue("command started: (src: %s) %s ", paths.SrcRoot, cmd)
 
 		operation.Line = cmd
