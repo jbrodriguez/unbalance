@@ -92,10 +92,6 @@ func (s *Server) removeSetupCodeLocked() {
 	s.setupCode = ""
 	s.setupFailures = 0
 
-	if s.ctx.SetupCodeFile == "" {
-		return
-	}
-
 	if err := os.Remove(s.ctx.SetupCodeFile); err != nil && !errors.Is(err, os.ErrNotExist) {
 		logger.Red("unable to remove the setup code file %s: %s", s.ctx.SetupCodeFile, err)
 	}
