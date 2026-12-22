@@ -7,8 +7,10 @@ $sName = "unbalanced";
 $unbalanced_cfg = parse_plugin_cfg("unbalanced");
 $unbalanced_service = isset($unbalanced_cfg['SERVICE']) ? $unbalanced_cfg['SERVICE'] 	: "disable";
 $unbalanced_port = (isset($unbalanced_cfg['PORT']) && is_numeric($unbalanced_cfg['PORT']) && $unbalanced_cfg['PORT'] > 0 && $unbalanced_cfg['PORT'] < 65535 ) ? $unbalanced_cfg['PORT'] : "7090";
-$unbalanced_auth_enabled = (isset($unbalanced_cfg['AUTH_ENABLED']) && strtolower($unbalanced_cfg['AUTH_ENABLED']) === "true") ? "true" : "false";
+$unbalanced_auth_enabled = (isset($unbalanced_cfg['AUTH_ENABLED']) && strtolower($unbalanced_cfg['AUTH_ENABLED']) === "false") ? "false" : "true";
 $unbalanced_auth_username = isset($unbalanced_cfg['AUTH_USERNAME']) && trim($unbalanced_cfg['AUTH_USERNAME']) !== "" ? $unbalanced_cfg['AUTH_USERNAME'] : "admin";
+$unbalanced_setup_code_file = "/var/run/unbalanced/setup-code";
+$unbalanced_setup_code = is_readable($unbalanced_setup_code_file) ? trim(file_get_contents($unbalanced_setup_code_file)) : "";
 $unbalanced_running = shell_exec("pidof unbalanced | wc -w");
 $unbalanced_version = shell_exec("cat /usr/local/emhttp/plugins/unbalanced/VERSION | tr '\n' ' '");
 ?>
@@ -96,9 +98,12 @@ $unbalanced_version = shell_exec("cat /usr/local/emhttp/plugins/unbalanced/VERSI
 	<div class="label">Authentication:</div>
 	<div class="field">
 		<select id="AUTH_ENABLED" name="AUTH_ENABLED" size="1">
-		  <?=mk_option($unbalanced_auth_enabled, "false", "Disabled");?>
+		  <?=mk_option($unbalanced_auth_enabled, "false", "Disabled (anyone on your network can list and move your files)");?>
 		  <?=mk_option($unbalanced_auth_enabled, "true", "Enabled");?>
 		</select>
+		<?php if ($unbalanced_setup_code !== ""): ?>
+		<div class="help-text">Setup code: <b><?=htmlspecialchars($unbalanced_setup_code);?></b></div>
+		<?php endif; ?>
 	</div>
 
 	<div class="label">Admin Username:</div>
@@ -108,7 +113,7 @@ $unbalanced_version = shell_exec("cat /usr/local/emhttp/plugins/unbalanced/VERSI
 
 	<div class="info-block">
 		<div class="info-title">Password Setup</div>
-		<div class="info-content">When authentication is enabled, open unbalanced and complete the one-time password setup screen.</div>
+		<div class="info-content">The first time you open unbalanced with authentication enabled, it asks for the setup code shown under Authentication above and for a new admin password. The code changes each time unbalanced starts without a password, and disappears once the password is set.</div>
 		<div class="info-content" style="margin-top:6px;">Passwords must be 8-256 characters. Special characters are allowed, and there are no uppercase, number, or symbol requirements.</div>
 	</div>
 
@@ -120,7 +125,7 @@ $unbalanced_version = shell_exec("cat /usr/local/emhttp/plugins/unbalanced/VERSI
 	<div class="info-block">
 		<div class="info-title">Recovery</div>
 		<div class="info-content">The admin password hash is stored in /boot/config/plugins/unbalanced/unbalanced.env (AUTH_PASSWORD_HASH).</div>
-		<div class="info-content" style="margin-top:6px;">To reset access, clear AUTH_PASSWORD_HASH there or set Authentication to Disabled above, then restart unbalanced.</div>
+		<div class="info-content" style="margin-top:6px;">To reset the password, clear AUTH_PASSWORD_HASH there and restart unbalanced. A new setup code then appears under Authentication above.</div>
 	</div>
 </div>
 
