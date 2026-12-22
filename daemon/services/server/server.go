@@ -106,14 +106,13 @@ func (s *Server) Start() error {
 }
 
 // routes builds the HTTP handler: the embedded page, the websocket and the
-// API.
+// API. The page and the API share an origin, so no CORS headers are sent.
 func (s *Server) routes() *echo.Echo {
 	e := echo.New()
 
 	e.HideBanner = true
 
 	e.Use(middleware.Recover())
-	e.Use(middleware.CORS())
 	e.Use(middleware.Gzip())
 	// e.Use(middleware.Logger())
 

@@ -80,3 +80,31 @@ func TestWebsocketHandshakeRequiresSession(t *testing.T) {
 		})
 	}
 }
+
+func TestNoCORSHeaders(t *testing.T) {
+	for _, enabled := range []bool{true, false} {
+		ts := newTestServer(t, enabled, mustHash(t, testPassword))
+
+		requests := []*http.Request{
+			httptest.NewRequest(http.MethodGet, "/", nil),
+			httptest.NewRequest(http.MethodGet, "/api/auth/status", nil),
+			httptest.NewRequest(http.MethodPost, "/api/auth/login", strings.NewReader("{}")),
+			httptest.NewRequest(http.MethodGet, "/api/plans", nil),
+			httptest.NewRequest(http.MethodOptions, "/api/plans", nil),
+			httptest.NewRequest(http.MethodOptions, "/api/config/dryRun", nil),
+		}
+
+		for _, req := range requests {
+			req.Header.Set("Origin", "http://elsewhere.example")
+			req.Header.Set("Access-Control-Request-Method", http.MethodPut)
+			rec := httptest.NewRecorder()
+			ts.engine.ServeHTTP(rec, req)
+
+			for name := range rec.Header() {
+				if strings.HasPrefix(name, "Access-Control-") {
+					t.Errorf("auth enabled=%v: %s %s sent %s", enabled, req.Method, req.URL.Path, name)
+				}
+			}
+		}
+	}
+}
