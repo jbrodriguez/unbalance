@@ -6,6 +6,9 @@ set -e
 set -u
 
 patch="${1:-}"
+# PRERELEASE=true marks the GitHub release as a pre-release, which
+# releases/latest (the plugin's update URL) skips.
+prerelease="${PRERELEASE:-false}"
 
 name="unbalanced"
 
@@ -48,7 +51,11 @@ awk -v version="$version$patch" -v md5="$md5" -v changes="$changes" '
 
 # release the plugin
 # Create a release with the tag name
-gh release create $version$patch -n "$changes"
+release_flags=""
+if [ "$prerelease" = "true" ]; then
+  release_flags="--prerelease"
+fi
+gh release create $version$patch -n "$changes" $release_flags
 
 # Upload the TGZ artifact
 gh release upload $version$patch ./$name-$version$patch.tgz --clobber
