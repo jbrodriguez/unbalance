@@ -157,6 +157,8 @@ The first time you open the web UI, it asks for a setup code and a new admin pas
 
 To reset a forgotten password, clear `AUTH_PASSWORD_HASH` in `/boot/config/plugins/unbalanced/unbalanced.env` and restart unbalanced. A new setup code then appears on the settings page.
 
+Five wrong passwords or setup codes from one address block sign-in from that address for five minutes. The address is that of the connection, never a forwarded header, so behind a reverse proxy all clients share the proxy's address and five wrong attempts block sign-in for everybody for five minutes.
+
 Authentication can be set to Disabled on the settings page. Then anyone on your network can list and move your files, and the web UI shows a warning on every screen.
 
 Password requirements:

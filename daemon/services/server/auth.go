@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"os"
 	"time"
@@ -608,13 +609,17 @@ func newLoginLimiter() map[string]loginAttempt {
 	return make(map[string]loginAttempt)
 }
 
+// clientKey names the client for the login throttle: the address of the
+// connection's peer. Forwarded headers are ignored because any client can
+// set them. Behind a reverse proxy every client therefore shares the proxy's
+// address and its throttle.
 func clientKey(c echo.Context) string {
-	ip := c.RealIP()
-	if ip == "" {
-		ip = c.Request().RemoteAddr
+	addr := c.Request().RemoteAddr
+	if host, _, err := net.SplitHostPort(addr); err == nil {
+		return host
 	}
 
-	return ip
+	return addr
 }
 
 func (s *Server) loadSessions() error {

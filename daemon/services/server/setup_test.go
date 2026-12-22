@@ -317,3 +317,44 @@ func mustHash(t *testing.T, password string) string {
 
 	return hash
 }
+
+func TestThrottleIgnoresForwardedFor(t *testing.T) {
+	cases := map[string]struct {
+		hash    string
+		path    string
+		body    string
+		refused int
+	}{
+		"login": {mustHash(t, testPassword), "/api/auth/login", `{"username":"admin","password":"wrong password"}`, http.StatusUnauthorized},
+		"setup": {"", "/api/auth/setup", `{"code":"AAAA-AAAA","password":"correct horse battery"}`, http.StatusForbidden},
+	}
+
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			ts := newTestServer(t, true, tc.hash)
+
+			// Every attempt comes over the same connection address but
+			// claims a different client in X-Forwarded-For and X-Real-IP.
+			attempt := func(i int) int {
+				req := httptest.NewRequest(http.MethodPost, tc.path, strings.NewReader(tc.body))
+				req.Header.Set("Content-Type", "application/json")
+				req.Header.Set("X-Forwarded-For", fmt.Sprintf("192.0.2.%d", i))
+				req.Header.Set("X-Real-IP", fmt.Sprintf("198.51.100.%d", i))
+				req.RemoteAddr = fmt.Sprintf("10.0.0.1:%d", 40000+i)
+				rec := httptest.NewRecorder()
+				ts.engine.ServeHTTP(rec, req)
+				return rec.Code
+			}
+
+			for i := range maxLoginAttempts {
+				if code := attempt(i); code != tc.refused {
+					t.Fatalf("attempt %d answered %d, want %d", i+1, code, tc.refused)
+				}
+			}
+
+			if code := attempt(maxLoginAttempts); code != http.StatusTooManyRequests {
+				t.Fatalf("attempt after %d failures with a new forwarded address answered %d, want 429", maxLoginAttempts, code)
+			}
+		})
+	}
+}
