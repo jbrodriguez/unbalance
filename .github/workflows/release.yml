@@ -7,6 +7,10 @@ on:
         description: Patch letter to apply to version.
         type: string
         default: ""
+      prerelease:
+        description: Mark the release as a pre-release, so it is not the latest.
+        type: boolean
+        default: false
 
 jobs:
   release:
@@ -41,5 +45,7 @@ jobs:
           cd ..
 
       - name: build app
+        env:
+          PRERELEASE: ${{ inputs.prerelease }}
         run: |
           ./meta/scripts/deploy ${{ inputs.patch }}

@@ -6,14 +6,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"os"
-	"path/filepath"
 	"time"
 
 	"github.com/labstack/echo/v4"
 
-	"unbalance/daemon/common"
 	"unbalance/daemon/logger"
 )
 
@@ -127,7 +126,7 @@ func (s *Server) login(c echo.Context) error {
 			logger.Red("unable to re-hash auth password: %s", err)
 			return echo.NewHTTPError(http.StatusInternalServerError, "unable to upgrade password")
 		}
-		if err := s.core.SetAuth(upgradedHash); err != nil {
+		if err := s.savePasswordHash(upgradedHash); err != nil {
 			logger.Red("unable to persist upgraded auth password: %s", err)
 			return echo.NewHTTPError(http.StatusInternalServerError, "unable to upgrade password")
 		}
@@ -162,8 +161,12 @@ func (s *Server) logout(c echo.Context) error {
 	})
 }
 
+// setup sets the first password. It requires the one-time code that the
+// daemon wrote to its setup code file, so only someone who can read that
+// file, or the plugin's settings page, can claim the server.
 func (s *Server) setup(c echo.Context) error {
 	var payload struct {
+		Code     string `json:"code"`
 		Password string `json:"password"`
 	}
 
@@ -175,8 +178,26 @@ func (s *Server) setup(c echo.Context) error {
 		return echo.NewHTTPError(http.StatusBadRequest, "authentication is disabled")
 	}
 
+	s.setupMu.Lock()
+	defer s.setupMu.Unlock()
+
 	if s.authConfigured() {
 		return echo.NewHTTPError(http.StatusConflict, "authentication is already configured")
+	}
+
+	clientKey := clientKey(c)
+	if err := s.checkLoginThrottle(clientKey); err != nil {
+		return err
+	}
+
+	if !s.setupCodeMatchesLocked(payload.Code) {
+		s.recordLoginFailure(clientKey)
+		s.setupFailures++
+		if s.setupFailures >= maxSetupFailures {
+			logger.Yellow("%d wrong setup codes: replacing the setup code", s.setupFailures)
+			s.replaceSetupCodeLocked()
+		}
+		return echo.NewHTTPError(http.StatusForbidden, "invalid setup code")
 	}
 
 	if err := validatePassword(payload.Password); err != nil {
@@ -189,12 +210,14 @@ func (s *Server) setup(c echo.Context) error {
 		return echo.NewHTTPError(http.StatusInternalServerError, "unable to save password")
 	}
 
-	if err := s.core.SetAuth(hash); err != nil {
+	if err := s.savePasswordHash(hash); err != nil {
 		logger.Red("unable to persist auth credentials: %s", err)
 		return echo.NewHTTPError(http.StatusInternalServerError, "unable to persist password")
 	}
 
 	s.ctx.AuthPassword = hash
+	s.clearLoginFailures(clientKey)
+	s.removeSetupCodeLocked()
 	s.clearAllSessions()
 
 	sess, err := s.createSession(c, s.ctx.AuthUsername)
@@ -586,21 +609,21 @@ func newLoginLimiter() map[string]loginAttempt {
 	return make(map[string]loginAttempt)
 }
 
+// clientKey names the client for the login throttle: the address of the
+// connection's peer. Forwarded headers are ignored because any client can
+// set them. Behind a reverse proxy every client therefore shares the proxy's
+// address and its throttle.
 func clientKey(c echo.Context) string {
-	ip := c.RealIP()
-	if ip == "" {
-		ip = c.Request().RemoteAddr
+	addr := c.Request().RemoteAddr
+	if host, _, err := net.SplitHostPort(addr); err == nil {
+		return host
 	}
 
-	return ip
-}
-
-func (s *Server) sessionFile() string {
-	return filepath.Join(common.PluginLocation, common.SessionFilename)
+	return addr
 }
 
 func (s *Server) loadSessions() error {
-	location := s.sessionFile()
+	location := s.sessionsPath
 	file, err := os.Open(location)
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -638,7 +661,7 @@ func (s *Server) loadSessions() error {
 }
 
 func (s *Server) saveSessionsLocked() error {
-	location := s.sessionFile()
+	location := s.sessionsPath
 	tmpName := location + ".tmp"
 
 	file, err := os.OpenFile(tmpName, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)

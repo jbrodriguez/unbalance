@@ -40,7 +40,7 @@ Get the unbalanced bundle.
 SERVICE="disable"
 PORT="7090"
 RUNAS="nobody"
-AUTH_ENABLED="false"
+AUTH_ENABLED="true"
 AUTH_USERNAME="admin"
 ]]>
 </INLINE>
@@ -60,6 +60,38 @@ VERBOSITY=0
 REFRESH_RATE=1000
 SPEED_WINDOW=90s
 AUTH_PASSWORD_HASH=
+]]>
+</INLINE>
+</FILE>
+
+<!--
+Check the configuration before the daemon is restarted below, so it starts
+with the settings this release expects.
+-->
+<FILE Name="/tmp/unbalanced-chkconf" Run="/bin/bash">
+<INLINE>
+<![CDATA[
+#!/bin/sh
+# This will check each entry in the config so nothing is missing, and if missing, sets to default
+CFGFILE=/boot/config/plugins/unbalanced/unbalanced.cfg
+ENVFILE=/boot/config/plugins/unbalanced/unbalanced.env
+[ ! `cat "$CFGFILE" | grep SERVICE` ] && echo "SERVICE=\"disable\"" >> "$CFGFILE"
+[ ! `cat "$CFGFILE" | grep ^PORT` ] && echo "PORT=\"7090\"" >> "$CFGFILE"
+[ ! `cat "$CFGFILE" | grep RUNAS` ] && echo "RUNAS=\"nobody\"" >> "$CFGFILE"
+[ ! `cat "$CFGFILE" | grep AUTH_ENABLED` ] && echo "AUTH_ENABLED=\"true\"" >> "$CFGFILE"
+[ ! `cat "$CFGFILE" | grep AUTH_USERNAME` ] && echo "AUTH_USERNAME=\"admin\"" >> "$CFGFILE"
+# Authentication became the default in this release. Turn it on once for
+# installs from before, whose "false" came from the installer; a later choice
+# of Disabled in the settings page survives upgrades.
+if [ ! `cat "$CFGFILE" | grep AUTH_MIGRATED` ]; then
+	sed -i.bak 's/^AUTH_ENABLED=.*/AUTH_ENABLED="true"/' "$CFGFILE" && rm -f "$CFGFILE.bak"
+	# a hand-edited file may lack its final newline
+	[ -n "$(tail -c1 "$CFGFILE")" ] && echo >> "$CFGFILE"
+	echo "AUTH_MIGRATED=\"1\"" >> "$CFGFILE"
+fi
+[ ! `cat "$ENVFILE" | grep SPEED_WINDOW` ] && echo "SPEED_WINDOW=90s" >> "$ENVFILE"
+[ ! `cat "$ENVFILE" | grep AUTH_PASSWORD_HASH` ] && echo "AUTH_PASSWORD_HASH=" >> "$ENVFILE"
+rm /tmp/unbalanced-chkconf
 ]]>
 </INLINE>
 </FILE>
@@ -111,25 +143,6 @@ echo " Copyright (c) &author;"
 echo " Version: &version;"
 echo "-----------------------------------------------------------"
 echo ""
-</INLINE>
-</FILE>
-
-<FILE Name="/tmp/unbalanced-chkconf" Run="/bin/bash">
-<INLINE>
-<![CDATA[
-#!/bin/sh
-# This will check each entry in the config so nothing is missing, and if missing, sets to default
-CFGFILE=/boot/config/plugins/unbalanced/unbalanced.cfg
-ENVFILE=/boot/config/plugins/unbalanced/unbalanced.env
-[ ! `cat "$CFGFILE" | grep SERVICE` ] && echo "SERVICE=\"disable\"" >> "$CFGFILE"
-[ ! `cat "$CFGFILE" | grep ^PORT` ] && echo "PORT=\"7090\"" >> "$CFGFILE"
-[ ! `cat "$CFGFILE" | grep RUNAS` ] && echo "RUNAS=\"nobody\"" >> "$CFGFILE"
-[ ! `cat "$CFGFILE" | grep AUTH_ENABLED` ] && echo "AUTH_ENABLED=\"false\"" >> "$CFGFILE"
-[ ! `cat "$CFGFILE" | grep AUTH_USERNAME` ] && echo "AUTH_USERNAME=\"admin\"" >> "$CFGFILE"
-[ ! `cat "$ENVFILE" | grep SPEED_WINDOW` ] && echo "SPEED_WINDOW=90s" >> "$ENVFILE"
-[ ! `cat "$ENVFILE" | grep AUTH_PASSWORD_HASH` ] && echo "AUTH_PASSWORD_HASH=" >> "$ENVFILE"
-rm /tmp/unbalanced-chkconf
-]]>
 </INLINE>
 </FILE>
 

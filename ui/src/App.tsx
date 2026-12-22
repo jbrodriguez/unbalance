@@ -154,6 +154,15 @@ export function ProtectedLayout() {
 
   return (
     <div className="container mx-auto h-screen flex flex-col">
+      {!authEnabled && (
+        <div
+          role="alert"
+          className="bg-amber-200 px-4 py-2 text-base text-amber-950"
+        >
+          Authentication is disabled: anyone on your network can list and move
+          your files. Turn it on in Unraid: Settings, unbalanced.
+        </div>
+      )}
       <header>
         <Header />
       </header>

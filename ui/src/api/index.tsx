@@ -64,12 +64,12 @@ export class Api {
     return response.json();
   }
 
-  static async setup(username: string, password: string): Promise<AuthStatus> {
+  static async setup(code: string, password: string): Promise<AuthStatus> {
     const response = await fetch(`${Api.host}/auth/setup`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'same-origin',
-      body: JSON.stringify({ username, password }),
+      body: JSON.stringify({ code, password }),
     });
 
     if (!response.ok) {

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"log"
 	"path/filepath"
 
@@ -19,8 +20,9 @@ var Version string
 // const ReservedSpace int64 = 512 * 1024 * 1024 // 512Mb
 
 var cli struct {
-	Port    string `default:"7090" help:"port to listen on"`
-	LogsDir string `default:"/var/log" help:"directory to store logs"`
+	Port          string `default:"7090" help:"port to listen on"`
+	LogsDir       string `default:"/var/log" help:"directory to store logs"`
+	SetupCodeFile string `default:"/var/run/unbalanced/setup-code" help:"file that holds the one-time code needed to set the first password"`
 
 	// Config vars
 	DryRun         bool     `env:"DRY_RUN" default:"true" help:"perform a dry-run rather than actual work"`
@@ -33,11 +35,23 @@ var cli struct {
 	RefreshRate    int      `env:"REFRESH_RATE" default:"1000" help:"how often to refresh the ui while running a command (in milliseconds)"`
 	LogLines       int      `env:"LOG_LINES" default:"100" help:"number of log lines shown in the web ui logs page"`
 	SpeedWindow    string   `env:"SPEED_WINDOW" default:"90s" help:"time window used to calculate recent transfer speed"`
-	AuthEnabled    bool     `env:"AUTH_ENABLED" default:"false" help:"require login before using the web ui"`
+	AuthEnabled    bool     `env:"AUTH_ENABLED" default:"true" help:"require login before using the web ui"`
 	AuthUsername   string   `env:"AUTH_USERNAME" default:"admin" help:"admin username used to log into the web ui"`
 	AuthPassword   string   `env:"AUTH_PASSWORD_HASH" default:"" help:"stored admin password hash (Argon2id for new passwords; bcrypt remains supported for migration)"`
 
 	Boot cmd.Boot `cmd:"" default:"1" help:"start processing"`
+}
+
+// settingsForLog formats the settings for the log, with the password hash
+// replaced by whether one is set.
+func settingsForLog() string {
+	shown := cli
+	shown.AuthPassword = "(empty)"
+	if cli.AuthPassword != "" {
+		shown.AuthPassword = "(set)"
+	}
+
+	return fmt.Sprintf("%+v", shown)
 }
 
 func main() {
@@ -67,10 +81,11 @@ func main() {
 		cli.AuthPassword = hash
 	}
 
-	log.Printf("cli: %+v", cli)
+	log.Printf("cli: %s", settingsForLog())
 
 	err := ctx.Run(&domain.Context{
-		Port: cli.Port,
+		Port:          cli.Port,
+		SetupCodeFile: cli.SetupCodeFile,
 		Config: domain.Config{
 			Version:        Version,
 			DryRun:         cli.DryRun,
