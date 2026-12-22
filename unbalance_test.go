@@ -2,6 +2,7 @@ package main
 
 import (
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/alecthomas/kong"
@@ -26,5 +27,28 @@ func TestAuthenticationIsOnByDefault(t *testing.T) {
 	}
 	if cli.SetupCodeFile != "/var/run/unbalanced/setup-code" {
 		t.Fatalf("--setup-code-file defaults to %q", cli.SetupCodeFile)
+	}
+}
+
+func TestSettingsLogLeavesOutPasswordHash(t *testing.T) {
+	saved := cli.AuthPassword
+	t.Cleanup(func() { cli.AuthPassword = saved })
+
+	const hash = "$argon2id$v=19$m=65536,t=1,p=4$c2FsdA$aGFzaA"
+	cli.AuthPassword = hash
+	logged := settingsForLog()
+	if strings.Contains(logged, hash) || strings.Contains(logged, "c2FsdA") {
+		t.Fatalf("settings log holds the password hash: %s", logged)
+	}
+	if !strings.Contains(logged, "AuthPassword:(set)") {
+		t.Fatalf("settings log does not say the hash is set: %s", logged)
+	}
+	if cli.AuthPassword != hash {
+		t.Fatal("formatting the log changed the settings")
+	}
+
+	cli.AuthPassword = ""
+	if logged := settingsForLog(); !strings.Contains(logged, "AuthPassword:(empty)") {
+		t.Fatalf("settings log does not say the hash is empty: %s", logged)
 	}
 }

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"log"
 	"path/filepath"
 
@@ -41,6 +42,18 @@ var cli struct {
 	Boot cmd.Boot `cmd:"" default:"1" help:"start processing"`
 }
 
+// settingsForLog formats the settings for the log, with the password hash
+// replaced by whether one is set.
+func settingsForLog() string {
+	shown := cli
+	shown.AuthPassword = "(empty)"
+	if cli.AuthPassword != "" {
+		shown.AuthPassword = "(set)"
+	}
+
+	return fmt.Sprintf("%+v", shown)
+}
+
 func main() {
 	// Users can set some value that falls below ReservedSpace, but during planning we force ReservedSpace if
 	// reservation is less than that
@@ -68,7 +81,7 @@ func main() {
 		cli.AuthPassword = hash
 	}
 
-	log.Printf("cli: %+v", cli)
+	log.Printf("cli: %s", settingsForLog())
 
 	err := ctx.Run(&domain.Context{
 		Port:          cli.Port,
