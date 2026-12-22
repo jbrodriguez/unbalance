@@ -3,6 +3,7 @@ package server
 import (
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -87,7 +88,8 @@ func TestValidateWebsocketRequestAllowsForwardedHTTPSOrigin(t *testing.T) {
 				AuthPassword: "configured",
 			},
 		},
-		sessions: newSessionStore(),
+		sessions:     newSessionStore(),
+		sessionsPath: filepath.Join(t.TempDir(), "unbalanced.sessions"),
 	}
 	s.sessions["sid"] = session{Username: "admin", CSRF: "token", Expires: time.Now().Add(time.Hour)}
 
@@ -114,7 +116,8 @@ func TestValidateWebsocketRequestAllowsForwardedWSSOrigin(t *testing.T) {
 				AuthPassword: "configured",
 			},
 		},
-		sessions: newSessionStore(),
+		sessions:     newSessionStore(),
+		sessionsPath: filepath.Join(t.TempDir(), "unbalanced.sessions"),
 	}
 	s.sessions["sid"] = session{Username: "admin", CSRF: "token", Expires: time.Now().Add(time.Hour)}
 

@@ -19,8 +19,9 @@ var Version string
 // const ReservedSpace int64 = 512 * 1024 * 1024 // 512Mb
 
 var cli struct {
-	Port    string `default:"7090" help:"port to listen on"`
-	LogsDir string `default:"/var/log" help:"directory to store logs"`
+	Port          string `default:"7090" help:"port to listen on"`
+	LogsDir       string `default:"/var/log" help:"directory to store logs"`
+	SetupCodeFile string `default:"/var/run/unbalanced/setup-code" help:"file that holds the one-time code needed to set the first password"`
 
 	// Config vars
 	DryRun         bool     `env:"DRY_RUN" default:"true" help:"perform a dry-run rather than actual work"`
@@ -70,7 +71,8 @@ func main() {
 	log.Printf("cli: %+v", cli)
 
 	err := ctx.Run(&domain.Context{
-		Port: cli.Port,
+		Port:          cli.Port,
+		SetupCodeFile: cli.SetupCodeFile,
 		Config: domain.Config{
 			Version:        Version,
 			DryRun:         cli.DryRun,

@@ -24,4 +24,7 @@ func TestAuthenticationIsOnByDefault(t *testing.T) {
 	if !cli.AuthEnabled {
 		t.Fatal("AUTH_ENABLED defaults to false")
 	}
+	if cli.SetupCodeFile != "/var/run/unbalanced/setup-code" {
+		t.Fatalf("--setup-code-file defaults to %q", cli.SetupCodeFile)
+	}
 }
